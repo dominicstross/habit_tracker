@@ -97,7 +97,7 @@
     const { useState, useEffect, useMemo, useRef } = React;
 
     // ==========================================
-    // STORAGE LAYER (Easy to swap for Supabase/Firebase later)
+    // STORAGE LAYER
     // ==========================================
     const STORAGE_KEY = 'habit_tracker_v2_data';
 
@@ -133,10 +133,34 @@
 
     // Monday–Sunday week
     const getWeekDates = (anchorStr) => {
-      const dow = getDayOfWeek(anchorStr); // 0=Sun, 1=Mon..6=Sat
+      const dow = getDayOfWeek(anchorStr);
       const diffToMon = dow === 0 ? -6 : 1 - dow;
       const monday = addDays(anchorStr, diffToMon);
       return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+    };
+
+    const getMonthDatesForKey = (ym) => {
+      const [y, m] = ym.split('-').map(Number);
+      const daysInMonth = new Date(y, m, 0).getDate();
+      return Array.from({ length: daysInMonth }, (_, i) => `${ym}-${String(i + 1).padStart(2, '0')}`);
+    };
+
+    const getQuarterKey = (dateStr) => {
+      const [y, m] = dateStr.split('-').map(Number);
+      const q = Math.floor((m - 1) / 3) + 1;
+      return `${y}-Q${q}`;
+    };
+
+    const getQuarterDatesForKey = (qk) => {
+      const [yStr, qStr] = qk.split('-Q');
+      const y = Number(yStr);
+      const startMonth = (Number(qStr) - 1) * 3 + 1;
+      const dates = [];
+      for (let m = startMonth; m < startMonth + 3; m++) {
+        const ym = `${y}-${String(m).padStart(2, '0')}`;
+        dates.push(...getMonthDatesForKey(ym));
+      }
+      return dates;
     };
 
     const createSampleData = () => {
@@ -254,18 +278,16 @@
     };
 
     // ==========================================
-    // SCORING & GAMIFICATION HELPERS
+    // SCORING & PERSONAL BEST HELPERS
     // ==========================================
     const isScheduledOnDate = (habit, dateStr) => {
       if (habit.scheduleType === 'days') {
         const dow = getDayOfWeek(dateStr);
         return (habit.scheduleDays || []).includes(dow);
       }
-      // 'daily' and 'weekly' (any X days/week) appear every day so you can log on any day
       return true;
     };
 
-    // Returns 0, 1, or 3 points
     const getHabitPoints = (habit, rawVal) => {
       if (!rawVal || rawVal <= 0) return 0;
       if (habit.type === 'boolean') {
@@ -279,13 +301,15 @@
     const getWeeklyCompletions = (habit, logs, dateStr) => {
       const weekDates = getWeekDates(dateStr);
       let count = 0;
+      let fullCount = 0;
       let earnedPts = 0;
       weekDates.forEach(ds => {
         const pts = getHabitPoints(habit, (logs[ds] || {})[habit.id]);
         if (pts >= 1) count++;
+        if (pts === 3) fullCount++;
         earnedPts += pts;
       });
-      return { count, earnedPts, target: habit.weeklyTarget || 1 };
+      return { count, fullCount, earnedPts, target: habit.weeklyTarget || 1 };
     };
 
     const getDaySummary = (habits, logs, dateStr, threshold = 0.60) => {
@@ -298,7 +322,6 @@
         const pts = getHabitPoints(h, dayLog[h.id]);
         if (h.scheduleType === 'weekly') {
           const wk = getWeeklyCompletions(h, logs, dateStr);
-          // Count in daily denominator only if logged today OR weekly target not yet met
           if (pts > 0 || wk.count < wk.target) {
             possible += 3;
             earned += pts;
@@ -312,6 +335,145 @@
       const pct = possible > 0 ? earned / possible : 0;
       const won = possible > 0 && pct >= threshold;
       return { scheduled, possible, earned, pct, won };
+    };
+
+    const isGroupPerfectOnDate = (items, logs, dateStr) => {
+      const scheduled = items.filter(h => isScheduledOnDate(h, dateStr));
+      if (scheduled.length === 0) return false;
+      const dayLog = logs[dateStr] || {};
+      let counted = 0;
+      for (const h of scheduled) {
+        const pts = getHabitPoints(h, dayLog[h.id]);
+        if (h.scheduleType === 'weekly') {
+          const wk = getWeeklyCompletions(h, logs, dateStr);
+          if (pts > 0 || wk.count < wk.target) {
+            counted++;
+            if (pts !== 3) return false;
+          }
+        } else {
+          counted++;
+          if (pts !== 3) return false;
+        }
+      }
+      return counted > 0;
+    };
+
+    const isGroupPerfectInWeek = (items, logs, wkStart) => {
+      if (items.length === 0) return false;
+      const dates = getWeekDates(wkStart);
+      for (const h of items) {
+        if (h.scheduleType === 'weekly') {
+          const fullDays = dates.filter(ds => getHabitPoints(h, (logs[ds] || {})[h.id]) === 3).length;
+          if (fullDays < (h.weeklyTarget || 1)) return false;
+        } else {
+          for (const ds of dates) {
+            if (isScheduledOnDate(h, ds)) {
+              if (getHabitPoints(h, (logs[ds] || {})[h.id]) !== 3) return false;
+            }
+          }
+        }
+      }
+      return true;
+    };
+
+    const isGroupPerfectInMonth = (items, logs, ym) => {
+      if (items.length === 0) return false;
+      const dates = getMonthDatesForKey(ym);
+      for (const h of items) {
+        if (h.scheduleType === 'weekly') {
+          const weeks = [...new Set(dates.map(ds => getWeekDates(ds)[0]))];
+          for (const ws of weeks) {
+            const wDates = getWeekDates(ws).filter(ds => ds.startsWith(ym));
+            const fullDays = wDates.filter(ds => getHabitPoints(h, (logs[ds] || {})[h.id]) === 3).length;
+            if (fullDays < Math.min(h.weeklyTarget || 1, wDates.length)) return false;
+          }
+        } else {
+          for (const ds of dates) {
+            if (isScheduledOnDate(h, ds)) {
+              if (getHabitPoints(h, (logs[ds] || {})[h.id]) !== 3) return false;
+            }
+          }
+        }
+      }
+      return true;
+    };
+
+    const isGroupPerfectInQuarter = (items, logs, qk) => {
+      if (items.length === 0) return false;
+      const dates = getQuarterDatesForKey(qk);
+      for (const h of items) {
+        if (h.scheduleType === 'weekly') {
+          const weeks = [...new Set(dates.map(ds => getWeekDates(ds)[0]))];
+          for (const ws of weeks) {
+            const wDates = getWeekDates(ws).filter(ds => dates.includes(ds));
+            const fullDays = wDates.filter(ds => getHabitPoints(h, (logs[ds] || {})[h.id]) === 3).length;
+            if (fullDays < Math.min(h.weeklyTarget || 1, wDates.length)) return false;
+          }
+        } else {
+          for (const ds of dates) {
+            if (isScheduledOnDate(h, ds)) {
+              if (getHabitPoints(h, (logs[ds] || {})[h.id]) !== 3) return false;
+            }
+          }
+        }
+      }
+      return true;
+    };
+
+    const sumGroupPointsInDates = (items, logs, dates) => {
+      let pts = 0;
+      let activeDays = 0;
+      dates.forEach(ds => {
+        const dayLog = logs[ds] || {};
+        const dayPts = items.reduce((s, h) => s + getHabitPoints(h, dayLog[h.id]), 0);
+        pts += dayPts;
+        if (dayPts > 0) activeDays++;
+      });
+      return { pts, activeDays };
+    };
+
+    const getPersonalBestStats = (items, logs, refDateStr) => {
+      const allDates = Object.keys(logs).sort();
+      const currWk = getWeekDates(refDateStr)[0];
+      const currMo = refDateStr.slice(0, 7);
+      const currQ = getQuarterKey(refDateStr);
+
+      const wkKeys = [...new Set([...allDates.map(ds => getWeekDates(ds)[0]), currWk])];
+      const moKeys = [...new Set([...allDates.map(ds => ds.slice(0, 7)), currMo])];
+      const qKeys = [...new Set([...allDates.map(ds => getQuarterKey(ds)), currQ])];
+
+      let bestWk = 0, prevBestWk = 0, currWkPts = 0, currWkDays = 0, prevBestWkDays = 0;
+      wkKeys.forEach(k => {
+        const { pts, activeDays } = sumGroupPointsInDates(items, logs, getWeekDates(k));
+        if (k === currWk) { currWkPts = pts; currWkDays = activeDays; }
+        else {
+          if (pts > prevBestWk) prevBestWk = pts;
+          if (activeDays > prevBestWkDays) prevBestWkDays = activeDays;
+        }
+        if (pts > bestWk) bestWk = pts;
+      });
+
+      let bestMo = 0, prevBestMo = 0, currMoPts = 0;
+      moKeys.forEach(k => {
+        const { pts } = sumGroupPointsInDates(items, logs, getMonthDatesForKey(k));
+        if (k === currMo) currMoPts = pts;
+        else if (pts > prevBestMo) prevBestMo = pts;
+        if (pts > bestMo) bestMo = pts;
+      });
+
+      let bestQ = 0, prevBestQ = 0, currQPts = 0;
+      qKeys.forEach(k => {
+        const { pts } = sumGroupPointsInDates(items, logs, getQuarterDatesForKey(k));
+        if (k === currQ) currQPts = pts;
+        else if (pts > prevBestQ) prevBestQ = pts;
+        if (pts > bestQ) bestQ = pts;
+      });
+
+      return {
+        bestWk, prevBestWk, currWkPts, currWkDays, prevBestWkDays,
+        bestMo, prevBestMo, currMoPts,
+        bestQ, prevBestQ, currQPts,
+      };
     };
 
     const getHabitStreak = (habit, logs, upToDateStr) => {
@@ -347,31 +509,54 @@
       { min: 3500, title: 'Legend' },
     ];
 
-    const computeGamification = (habits, logs, threshold = 0.60) => {
+    const computeGamification = (habits, logs, threshold = 0.60, refDateStr = formatDate(new Date())) => {
       let totalXP = 0;
       let totalCheckIns = 0;
       let daysWon = 0;
       let perfectDays = 0;
+      let limpSavesThisMonth = 0;
+      let comebackAchieved = false;
+      let weekendWarriorAchieved = false;
+      let fullWeekSweepAchieved = false;
+
+      const currentYear = refDateStr.slice(0, 4);
+      const currentMonth = refDateStr.slice(0, 7);
 
       const allDates = Object.keys(logs).sort();
-      allDates.forEach(ds => {
+      const daySummaries = {};
+
+      allDates.forEach((ds, idx) => {
         const s = getDaySummary(habits, logs, ds, threshold);
+        daySummaries[ds] = s;
+        let allAtLeastOne = s.scheduled.length > 0;
+
         s.scheduled.forEach(h => {
           const pts = getHabitPoints(h, (logs[ds] || {})[h.id]);
-          if (pts === 1) { totalXP += 5; totalCheckIns++; }
-          if (pts === 3) { totalXP += 15; totalCheckIns++; }
+          if (pts === 1) {
+            totalXP += 5;
+            totalCheckIns++;
+            if (ds.startsWith(currentMonth)) limpSavesThisMonth++;
+          } else if (pts === 3) {
+            totalXP += 15;
+            totalCheckIns++;
+          } else {
+            if (h.scheduleType !== 'weekly') allAtLeastOne = false;
+          }
         });
+
         if (s.won) { totalXP += 25; daysWon++; }
         if (s.possible > 0 && s.pct === 1) { perfectDays++; }
+
+        if (idx > 0 && allAtLeastOne && s.possible > 0) {
+          const prevDs = addDays(ds, -1);
+          const prevS = daySummaries[prevDs];
+          if (prevS && !prevS.won) comebackAchieved = true;
+        }
       });
 
-      const weekBuckets = {};
-      allDates.forEach(ds => {
-        const wkStart = getWeekDates(ds)[0];
-        weekBuckets[wkStart] = true;
-      });
+      const weekBuckets = [...new Set(allDates.map(ds => getWeekDates(ds)[0]))];
       let weeksWon = 0;
-      Object.keys(weekBuckets).forEach(wkStart => {
+      weekBuckets.forEach(wkStart => {
         const dates = getWeekDates(wkStart);
         let earned = 0, possible = 0;
         habits.forEach(h => {
@@ -391,14 +576,93 @@
           weeksWon++;
           totalXP += 100;
         }
+        if (dates.every(ds => (daySummaries[ds] || getDaySummary(habits, logs, ds, threshold)).won)) {
+          fullWeekSweepAchieved = true;
+        }
+        const satWon = (daySummaries[dates[5]] || getDaySummary(habits, logs, dates[5], threshold)).won;
+        const sunWon = (daySummaries[dates[6]] || getDaySummary(habits, logs, dates[6], threshold)).won;
+        if (satWon && sunWon) weekendWarriorAchieved = true;
+      });
+
+      // Category Mastery & Personal Bests
+      const catMap = {};
+      habits.forEach(h => {
+        const cat = (h.category || 'Uncategorized').trim() || 'Uncategorized';
+        if (!catMap[cat]) catMap[cat] = [];
+        catMap[cat].push(h);
+      });
+
+      const monthBuckets = [...new Set(allDates.map(ds => ds.slice(0, 7)))];
+      const quarterBuckets = [...new Set(allDates.map(ds => getQuarterKey(ds)))];
+
+      const gettingCloseNudges = [];
+
+      const categoryStats = Object.entries(catMap).sort(([a], [b]) => a.localeCompare(b)).map(([cat, items]) => {
+        let totalPts = 0;
+        let perfectDaysTotal = 0;
+        let perfectDaysYear = 0;
+        let catDaysWon = 0;
+
+        allDates.forEach(ds => {
+          const dayLog = logs[ds] || {};
+          const earned = items.reduce((sum, h) => sum + getHabitPoints(h, dayLog[h.id]), 0);
+          totalPts += earned;
+          const possible = items.filter(h => isScheduledOnDate(h, ds)).length * 3;
+          if (possible > 0 && earned / possible >= threshold) catDaysWon++;
+          if (isGroupPerfectOnDate(items, logs, ds)) {
+            perfectDaysTotal++;
+            if (ds.startsWith(currentYear)) perfectDaysYear++;
+          }
+        });
+
+        const perfectWeeks = weekBuckets.filter(ws => isGroupPerfectInWeek(items, logs, ws)).length;
+        const perfectMonths = monthBuckets.filter(ym => isGroupPerfectInMonth(items, logs, ym)).length;
+        const perfectQuarters = quarterBuckets.filter(qk => isGroupPerfectInQuarter(items, logs, qk)).length;
+        const pb = getPersonalBestStats(items, logs, refDateStr);
+
+        // "Getting close" nudge for category week
+        if (pb.prevBestWkDays > 0 && pb.currWkDays === pb.prevBestWkDays - 1) {
+          gettingCloseNudges.push(`You are 1 day away from tying your Personal Best week in ${cat}!`);
+        } else if (pb.prevBestWk > 0 && pb.currWkPts < pb.prevBestWk && pb.prevBestWk - pb.currWkPts <= 3) {
+          const diff = pb.prevBestWk - pb.currWkPts;
+          gettingCloseNudges.push(`Only ${diff} pt${diff !== 1 ? 's' : ''} away from a Personal Best week in ${cat}!`);
+        }
+
+        const yearTier = Math.floor(perfectDaysYear / 10) * 10;
+        const nextYearTier = yearTier + 10;
+        const specialistTier = totalPts >= 500 ? 500 : totalPts >= 250 ? 250 : totalPts >= 100 ? 100 : 0;
+        const nextSpecialist = specialistTier === 0 ? 100 : specialistTier === 100 ? 250 : specialistTier === 250 ? 500 : 1000;
+
+        return {
+          cat,
+          habitCount: items.length,
+          totalPts,
+          catDaysWon,
+          perfectDaysTotal,
+          perfectDaysYear,
+          perfectWeeks,
+          perfectMonths,
+          perfectQuarters,
+          pb,
+          yearTier,
+          nextYearTier,
+          specialistTier,
+          nextSpecialist,
+        };
+      });
+
+      // Individual habit "Getting close" nudges (limit to top 2)
+      habits.forEach(h => {
+        const pb = getPersonalBestStats([h], logs, refDateStr);
+        if (pb.prevBestWkDays > 0 && pb.currWkDays === pb.prevBestWkDays - 1) {
+          gettingCloseNudges.push(`You are 1 day away from a Personal Best week in ${h.name}!`);
+        }
       });
 
       const level = Math.floor(totalXP / 250) + 1;
       const xpInLevel = totalXP % 250;
       const rank = [...RANKS].reverse().find(r => totalXP >= r.min)?.title || 'Beginner';
-
-      const today = formatDate(new Date());
-      const maxStreak = habits.reduce((m, h) => Math.max(m, getHabitStreak(h, logs, today)), 0);
+      const maxStreak = habits.reduce((m, h) => Math.max(m, getHabitStreak(h, logs, refDateStr)), 0);
 
       const badges = [
         { id: 'first', icon: '🌱', title: 'First Step', desc: 'Log your first habit', unlocked: totalCheckIns >= 1 },
@@ -406,12 +670,20 @@
         { id: 'week_win', icon: '🏆', title: 'Week Champion', desc: 'Win a week (≥60% pts)', unlocked: weeksWon >= 1 },
         { id: 'streak_7', icon: '🔥', title: '7-Day Spark', desc: '7-day streak on any habit', unlocked: maxStreak >= 7 },
         { id: 'perfect', icon: '💎', title: 'Perfect Day', desc: 'Hit 100% of daily points', unlocked: perfectDays >= 1 },
+        { id: 'comeback', icon: '🔄', title: 'Comeback Kid', desc: 'All habits ≥1pt after a low day', unlocked: comebackAchieved },
+        { id: 'weekend', icon: '🛡️', title: 'Weekend Warrior', desc: 'Win both Sat & Sun', unlocked: weekendWarriorAchieved },
+        { id: 'sweep', icon: '👑', title: 'Clean Sweep', desc: 'Win all 7 days in a Mon–Sun week', unlocked: fullWeekSweepAchieved },
+        { id: 'limp', icon: '🩹', title: 'Limp Mode Legend', desc: '10+ minimal saves this month', unlocked: limpSavesThisMonth >= 10 },
         { id: 'streak_30', icon: '🌟', title: '30-Day Habit', desc: '30-day streak on any habit', unlocked: maxStreak >= 30 },
         { id: 'century', icon: '💯', title: 'Century Club', desc: '100+ total check-ins', unlocked: totalCheckIns >= 100 },
         { id: 'momentum', icon: '🚀', title: 'Momentum', desc: 'Win 10+ days total', unlocked: daysWon >= 10 },
       ];
 
-      return { totalXP, level, xpInLevel, rank, daysWon, weeksWon, maxStreak, totalCheckIns, badges };
+      return {
+        totalXP, level, xpInLevel, rank, daysWon, weeksWon, maxStreak, totalCheckIns,
+        badges, categoryStats, currentYear, limpSavesThisMonth,
+        gettingCloseNudges: gettingCloseNudges.slice(0, 2),
+      };
     };
 
     // ==========================================
@@ -424,10 +696,10 @@
       canvas.width = window.innerWidth;
       canvas.height = window.innerHeight;
       const colors = ['#4f46e5', '#10b981', '#f59e0b', '#0ea5e9', '#f43f5e', '#8b5cf6'];
-      const particles = Array.from({ length: 65 }, () => ({
+      const particles = Array.from({ length: 70 }, () => ({
         x: canvas.width / 2 + (Math.random() - 0.5) * 140,
         y: canvas.height * 0.35,
-        vx: (Math.random() - 0.5) * 10,
+        vx: (Math.random() - 0.5) * 11,
         vy: -Math.random() * 10 - 4,
         size: Math.random() * 6 + 4,
         color: colors[Math.floor(Math.random() * colors.length)],
@@ -459,10 +731,10 @@
     // ==========================================
     function App() {
       const [data, setData] = useState(() => StorageService.load());
-      const [view, setView] = useState('today'); // today | week | month
+      const [view, setView] = useState('today');
       const [selectedDate, setSelectedDate] = useState(() => formatDate(new Date()));
       const [toast, setToast] = useState(null);
-      const [habitModal, setHabitModal] = useState(null); // null | { mode: 'add'|'edit', habit? }
+      const [habitModal, setHabitModal] = useState(null);
       const [showBadges, setShowBadges] = useState(false);
       const [showSync, setShowSync] = useState(false);
 
@@ -470,7 +742,7 @@
       const showToast = (msg) => {
         setToast(msg);
         if (toastTimer.current) clearTimeout(toastTimer.current);
-        toastTimer.current = setTimeout(() => setToast(null), 2400);
+        toastTimer.current = setTimeout(() => setToast(null), 2800);
       };
 
       useEffect(() => {
@@ -481,7 +753,7 @@
 
       const todayStr = formatDate(new Date());
       const threshold = data.winThreshold || 0.60;
-      const gami = useMemo(() => computeGamification(data.habits, data.logs, threshold), [data.habits, data.logs, threshold]);
+      const gami = useMemo(() => computeGamification(data.habits, data.logs, threshold, selectedDate), [data.habits, data.logs, threshold, selectedDate]);
       const daySummary = useMemo(() => getDaySummary(data.habits, data.logs, selectedDate, threshold), [data.habits, data.logs, selectedDate, threshold]);
 
       const existingCategories = useMemo(() => {
@@ -500,6 +772,58 @@
         }));
       };
 
+      const checkCelebrations = (habit, prevLogs, nextLogs, dateStr) => {
+        const cat = (habit.category || 'Uncategorized').trim() || 'Uncategorized';
+        const catHabits = data.habits.filter(h => ((h.category || 'Uncategorized').trim() || 'Uncategorized') === cat);
+        const wkStart = getWeekDates(dateStr)[0];
+        const ym = dateStr.slice(0, 7);
+        const qk = getQuarterKey(dateStr);
+
+        // Perfect Category Quarter / Month / Week / Day
+        if (!isGroupPerfectInQuarter(catHabits, prevLogs, qk) && isGroupPerfectInQuarter(catHabits, nextLogs, qk)) {
+          fireConfetti();
+          return `👑 Perfect ${cat} Quarter (${qk})!`;
+        }
+        if (!isGroupPerfectInMonth(catHabits, prevLogs, ym) && isGroupPerfectInMonth(catHabits, nextLogs, ym)) {
+          fireConfetti();
+          return `🏆 Perfect ${cat} Month!`;
+        }
+        if (!isGroupPerfectInWeek(catHabits, prevLogs, wkStart) && isGroupPerfectInWeek(catHabits, nextLogs, wkStart)) {
+          fireConfetti();
+          return `🌟 Perfect ${cat} Week!`;
+        }
+        if (!isGroupPerfectOnDate(catHabits, prevLogs, dateStr) && isGroupPerfectOnDate(catHabits, nextLogs, dateStr)) {
+          fireConfetti();
+          return `🎉 Perfect ${cat} Day!`;
+        }
+
+        // Personal Best checks for Category Week / Month / Quarter
+        const prevCatPB = getPersonalBestStats(catHabits, prevLogs, dateStr);
+        const nextCatPB = getPersonalBestStats(catHabits, nextLogs, dateStr);
+        if (prevCatPB.prevBestWk > 0 && nextCatPB.currWkPts > prevCatPB.prevBestWk && prevCatPB.currWkPts <= prevCatPB.prevBestWk) {
+          fireConfetti();
+          return `🏅 Personal Best Week for ${cat}! (${nextCatPB.currWkPts} pts)`;
+        }
+        if (prevCatPB.prevBestMo > 0 && nextCatPB.currMoPts > prevCatPB.prevBestMo && prevCatPB.currMoPts <= prevCatPB.prevBestMo) {
+          fireConfetti();
+          return `🏅 Personal Best Month for ${cat}! (${nextCatPB.currMoPts} pts)`;
+        }
+        if (prevCatPB.prevBestQ > 0 && nextCatPB.currQPts > prevCatPB.prevBestQ && prevCatPB.currQPts <= prevCatPB.prevBestQ) {
+          fireConfetti();
+          return `🏅 Personal Best Quarter for ${cat}! (${nextCatPB.currQPts} pts)`;
+        }
+
+        // Personal Best checks for Habit Week
+        const prevHabPB = getPersonalBestStats([habit], prevLogs, dateStr);
+        const nextHabPB = getPersonalBestStats([habit], nextLogs, dateStr);
+        if (prevHabPB.prevBestWk > 0 && nextHabPB.currWkPts > prevHabPB.prevBestWk && prevHabPB.currWkPts <= prevHabPB.prevBestWk) {
+          fireConfetti();
+          return `🏅 Personal Best Week in ${habit.name}!`;
+        }
+
+        return null;
+      };
+
       const cycleBooleanHabit = (habit, dateStr) => {
         const prevSummary = getDaySummary(data.habits, data.logs, dateStr, threshold);
         const dayLog = data.logs[dateStr] || {};
@@ -511,18 +835,21 @@
           [dateStr]: { ...dayLog, [habit.id]: nextPts }
         };
         const nextSummary = getDaySummary(data.habits, nextLogs, dateStr, threshold);
+        const celebMsg = checkCelebrations(habit, data.logs, nextLogs, dateStr);
 
         setData(prev => ({ ...prev, logs: nextLogs }));
 
-        if (nextPts === 1) showToast(`+5 XP · Limp mode kept the streak alive!`);
-        else if (nextPts === 3) showToast(`+15 XP · Full completion!`);
-
-        if (!prevSummary.won && nextSummary.won) {
+        if (celebMsg) showToast(celebMsg);
+        else if (nextSummary.pct === 1 && prevSummary.pct < 1) {
+          fireConfetti();
+          showToast(`💎 Perfect Day! 100% points!`);
+        } else if (!prevSummary.won && nextSummary.won) {
           fireConfetti();
           showToast(`Day Won! (${Math.round(nextSummary.pct * 100)}%) +25 XP`);
-        } else if (nextSummary.pct === 1 && prevSummary.pct < 1) {
-          fireConfetti();
-          showToast(`Perfect Day! 100% points!`);
+        } else if (nextPts === 1) {
+          showToast(`+5 XP · Limp mode kept the streak alive!`);
+        } else if (nextPts === 3) {
+          showToast(`+15 XP · Full completion!`);
         }
       };
 
@@ -539,14 +866,15 @@
           [dateStr]: { ...dayLog, [habit.id]: nextVal }
         };
         const nextSummary = getDaySummary(data.habits, nextLogs, dateStr, threshold);
+        const celebMsg = checkCelebrations(habit, data.logs, nextLogs, dateStr);
         setData(prev => ({ ...prev, logs: nextLogs }));
 
-        if (nextPts > prevPts) {
-          showToast(nextPts === 3 ? `+15 XP · Target hit!` : `+5 XP · On the board!`);
-        }
-        if (!prevSummary.won && nextSummary.won) {
+        if (celebMsg) showToast(celebMsg);
+        else if (!prevSummary.won && nextSummary.won) {
           fireConfetti();
           showToast(`Day Won! (${Math.round(nextSummary.pct * 100)}%) +25 XP`);
+        } else if (nextPts > prevPts) {
+          showToast(nextPts === 3 ? `+15 XP · Target hit!` : `+5 XP · On the board!`);
         }
       };
 
@@ -609,12 +937,7 @@
       };
 
       const clearAllData = () => {
-        setData(prev => ({
-          ...prev,
-          habits: [],
-          logs: {},
-          collapsedCategories: {},
-        }));
+        setData(prev => ({ ...prev, habits: [], logs: {}, collapsedCategories: {} }));
         setShowSync(false);
         showToast('Cleared — ready for your habits!');
       };
@@ -688,7 +1011,7 @@
               <button
                 onClick={() => setShowBadges(true)}
                 className="w-10 h-10 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 flex items-center justify-center hover:bg-slate-50 dark:hover:bg-slate-800 transition"
-                title="Badges"
+                title="Badges & Personal Bests"
               >
                 🏆
               </button>
@@ -737,7 +1060,18 @@
           {/* TODAY VIEW */}
           {view === 'today' && (
             <div className="space-y-4">
-              {/* Day Summary Card */}
+              {/* Getting Close Nudge Banner */}
+              {gami.gettingCloseNudges.length > 0 && (
+                <div className="bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 rounded-2xl px-4 py-2.5 space-y-1">
+                  {gami.gettingCloseNudges.map((n, idx) => (
+                    <div key={idx} className="text-xs font-medium text-amber-800 dark:text-amber-300 flex items-center gap-2">
+                      <span>🔥</span>
+                      <span>{n}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
                   <div className={`relative w-16 h-16 flex items-center justify-center ${daySummary.won ? 'win-glow' : ''}`}>
@@ -780,20 +1114,15 @@
                 </div>
               </div>
 
-              {/* Empty state */}
               {daySummary.scheduled.length === 0 && (
                 <div className="text-center py-12 bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl">
                   <p className="text-slate-500 dark:text-slate-400 text-sm mb-3">No habits scheduled for this day.</p>
-                  <button
-                    onClick={() => setHabitModal({ mode: 'add' })}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium"
-                  >
+                  <button onClick={() => setHabitModal({ mode: 'add' })} className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-medium">
                     Create your first habit
                   </button>
                 </div>
               )}
 
-              {/* Category Accordions */}
               {groupByCategory(daySummary.scheduled).map(([cat, items]) => {
                 const isCollapsed = !!data.collapsedCategories[cat];
                 const dayLog = data.logs[selectedDate] || {};
@@ -806,6 +1135,9 @@
                   }
                   return s + 3;
                 }, 0);
+                const catPerfect = isGroupPerfectOnDate(items, data.logs, selectedDate);
+                const catWon = catPossible > 0 && catEarned / catPossible >= threshold;
+
                 return (
                   <div key={cat} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
                     <button
@@ -816,6 +1148,16 @@
                         <span className={`text-xs text-slate-400 transition-transform duration-200 ${isCollapsed ? '-rotate-90' : 'rotate-0'}`}>▼</span>
                         <span className="font-semibold text-sm">{cat}</span>
                         <span className="text-xs text-slate-400">({items.length})</span>
+                        {catPerfect && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                            ★ Perfect
+                          </span>
+                        )}
+                        {!catPerfect && catWon && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-300">
+                            ✓ Won
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                         {catEarned} / {catPossible} pts
@@ -911,7 +1253,6 @@
                 );
               })}
 
-              {/* Legend */}
               <div className="flex items-center justify-center gap-4 text-[11px] text-slate-400 pt-2">
                 <span>Tap button to cycle: <strong>0</strong> (skip) → <strong>1 pt</strong> (limp mode) → <strong>3 pts</strong> (full)</span>
               </div>
@@ -945,6 +1286,7 @@
 
               {groupByCategory(data.habits).map(([cat, items]) => {
                 const isCollapsed = !!data.collapsedCategories[cat];
+                const wkPerfect = isGroupPerfectInWeek(items, data.logs, weekDates[0]);
                 return (
                   <div key={cat} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
                     <button
@@ -954,6 +1296,11 @@
                       <div className="flex items-center gap-2">
                         <span className={`text-xs text-slate-400 transition-transform ${isCollapsed ? '-rotate-90' : ''}`}>▼</span>
                         <span className="font-semibold text-sm">{cat}</span>
+                        {wkPerfect && (
+                          <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300">
+                            ★ Perfect Week
+                          </span>
+                        )}
                       </div>
                       <span className="text-xs text-slate-400">{items.length} habits</span>
                     </button>
@@ -1087,7 +1434,7 @@
 
           {/* Toast */}
           {toast && (
-            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg animate-pop whitespace-nowrap">
+            <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-semibold shadow-lg animate-pop whitespace-nowrap max-w-[92vw] truncate">
               {toast}
             </div>
           )}
@@ -1103,25 +1450,113 @@
             />
           )}
 
-          {/* BADGES MODAL */}
+          {/* BADGES & PERSONAL BESTS MODAL */}
           {showBadges && (
             <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowBadges(false)}>
-              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-5 animate-pop" onClick={e => e.stopPropagation()}>
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-bold text-lg">Milestone Badges</h2>
-                  <button onClick={() => setShowBadges(false)} className="text-slate-400 hover:text-slate-600">✕</button>
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-lg p-5 animate-pop max-h-[85vh] overflow-y-auto space-y-5" onClick={e => e.stopPropagation()}>
+                <div className="flex items-center justify-between sticky top-0 bg-white dark:bg-slate-900 pb-2 border-b border-slate-100 dark:border-slate-800">
+                  <h2 className="font-bold text-lg">Trophies & Personal Bests</h2>
+                  <button onClick={() => setShowBadges(false)} className="text-slate-400 hover:text-slate-600 text-lg">✕</button>
                 </div>
-                <div className="grid grid-cols-2 gap-3 max-h-[65vh] overflow-y-auto">
-                  {gami.badges.map(b => (
-                    <div key={b.id} className={`p-3 rounded-xl border ${b.unlocked
-                        ? 'border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30'
-                        : 'border-slate-200 dark:border-slate-800 opacity-50 grayscale'
-                      }`}>
-                      <div className="text-2xl mb-1">{b.icon}</div>
-                      <div className="font-semibold text-xs">{b.title}</div>
-                      <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{b.desc}</div>
-                    </div>
-                  ))}
+
+                {/* Global Badges */}
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">Global Badges</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                    {gami.badges.map(b => (
+                      <div key={b.id} className={`p-3 rounded-xl border ${b.unlocked
+                          ? 'border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30'
+                          : 'border-slate-200 dark:border-slate-800 opacity-50 grayscale'
+                        }`}>
+                        <div className="text-2xl mb-1">{b.icon}</div>
+                        <div className="font-semibold text-xs">{b.title}</div>
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">{b.desc}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Category Mastery & PBs */}
+                <div>
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2.5">
+                    Category Mastery & Personal Bests ({gami.currentYear})
+                  </h3>
+                  <div className="space-y-3">
+                    {gami.categoryStats.map(cs => (
+                      <div key={cs.cat} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30 space-y-2.5">
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-sm">{cs.cat}</span>
+                          <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                            {cs.totalPts} total pts
+                          </span>
+                        </div>
+
+                        {/* Day / Week / Month / Quarter Crowns */}
+                        <div className="flex flex-wrap gap-1.5">
+                          <span className={`text-[10px] font-semibold px-2 py-1 rounded-lg ${cs.perfectDaysTotal > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400'}`}>
+                            ★ Day ({cs.perfectDaysTotal})
+                          </span>
+                          <span className={`text-[10px] font-semibold px-2 py-1 rounded-lg ${cs.perfectWeeks > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400'}`}>
+                            🏆 Wk ({cs.perfectWeeks})
+                          </span>
+                          <span className={`text-[10px] font-semibold px-2 py-1 rounded-lg ${cs.perfectMonths > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400'}`}>
+                            👑 Mo ({cs.perfectMonths})
+                          </span>
+                          <span className={`text-[10px] font-semibold px-2 py-1 rounded-lg ${cs.perfectQuarters > 0 ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300' : 'bg-slate-200/70 dark:bg-slate-800 text-slate-400'}`}>
+                            📅 Qtr ({cs.perfectQuarters})
+                          </span>
+                        </div>
+
+                        {/* Personal Bests Row */}
+                        <div className="grid grid-cols-3 gap-2 text-center">
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/70 rounded-lg py-1.5 px-2">
+                            <div className="text-[10px] text-slate-400">Best Wk</div>
+                            <div className="text-xs font-bold">{cs.pb.bestWk} pts</div>
+                          </div>
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/70 rounded-lg py-1.5 px-2">
+                            <div className="text-[10px] text-slate-400">Best Mo</div>
+                            <div className="text-xs font-bold">{cs.pb.bestMo} pts</div>
+                          </div>
+                          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700/70 rounded-lg py-1.5 px-2">
+                            <div className="text-[10px] text-slate-400">Best Qtr</div>
+                            <div className="text-xs font-bold">{cs.pb.bestQ} pts</div>
+                          </div>
+                        </div>
+
+                        {/* Yearly 10/20/30/40/50+ Perfect Days Ladder */}
+                        <div>
+                          <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                            <span>Perfect {cs.cat} Days in {gami.currentYear}</span>
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                              {cs.perfectDaysYear} / {cs.nextYearTier} {cs.yearTier > 0 ? `(Tier ${cs.yearTier} ✓)` : ''}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-emerald-500 transition-all duration-300"
+                              style={{ width: `${Math.min(100, ((cs.perfectDaysYear % 10) / 10) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+
+                        {/* Specialist Points Progress */}
+                        <div>
+                          <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400 mb-1">
+                            <span>Specialist Tier</span>
+                            <span className="font-semibold text-slate-700 dark:text-slate-200">
+                              {cs.totalPts} / {cs.nextSpecialist} pts {cs.specialistTier > 0 ? `(${cs.specialistTier} ✓)` : ''}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-indigo-500 transition-all duration-300"
+                              style={{ width: `${Math.min(100, (cs.totalPts / cs.nextSpecialist) * 100)}%` }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1198,7 +1633,6 @@
         });
       };
 
-      // Mon–Sun ordered days for Specific Days selector
       const monSunDays = [
         { lbl: 'M', val: 1 },
         { lbl: 'T', val: 2 },

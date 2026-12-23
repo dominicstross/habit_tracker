@@ -4,7 +4,7 @@
       "id": "h_1798026244163",
       "name": "Prayer",
       "description": "Pray the Shema and Lord's Prayer x4",
-      "category": "Spiritual",
+      "category": "1 - Spiritual",
       "minimalLabel": "x2",
       "type": "boolean",
       "target": 1,
@@ -20,13 +20,14 @@
         4,
         5,
         6
-      ]
+      ],
+      "weeklyTarget": 7
     },
     {
       "id": "h_1798026590989",
       "name": "LOTH",
       "description": "Morning, Midday, Evening, Night",
-      "category": "Spiritual",
+      "category": "1 - Spiritual",
       "minimalLabel": "any 2",
       "type": "boolean",
       "target": 1,
@@ -42,13 +43,14 @@
         4,
         5,
         6
-      ]
+      ],
+      "weeklyTarget": 7
     },
     {
       "id": "h_1798026617905",
       "name": "Bible",
       "description": "Read 30 minutes",
-      "category": "Spiritual",
+      "category": "1 - Spiritual",
       "minimalLabel": "15 mins",
       "type": "boolean",
       "target": 1,
@@ -64,13 +66,14 @@
         4,
         5,
         6
-      ]
+      ],
+      "weeklyTarget": 7
     },
     {
       "id": "h_1798026658762",
       "name": "CCC",
       "description": "10 minutes",
-      "category": "Spiritual",
+      "category": "1 - Spiritual",
       "minimalLabel": "5 minutes",
       "type": "boolean",
       "target": 1,
@@ -86,23 +89,376 @@
         4,
         5,
         6
-      ]
+      ],
+      "weeklyTarget": 7
     },
     {
       "id": "h_1798026712621",
       "name": "Rosary",
       "description": "5 decades",
-      "category": "Spiritual",
+      "category": "1 - Spiritual",
       "minimalLabel": "2 decades",
       "type": "boolean",
       "target": 1,
       "unit": "",
       "step": 1,
       "color": "violet",
-      "scheduleType": "days",
+      "scheduleType": "weekly",
       "scheduleDays": [
-        0
-      ]
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 1
+    },
+    {
+      "id": "h_1798027294575",
+      "name": "Lift",
+      "description": "25+ reps each for Legs, Push, and Pull",
+      "category": "2 - Physical",
+      "minimalLabel": "12 reps each",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "rose",
+      "scheduleType": "weekly",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 3
+    },
+    {
+      "id": "h_1798027360176",
+      "name": "MetCon",
+      "description": "30 mins of metabolic focused activity",
+      "category": "2 - Physical",
+      "minimalLabel": "15 mins",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "rose",
+      "scheduleType": "weekly",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 3
+    },
+    {
+      "id": "h_1798027484595",
+      "name": "Food Log",
+      "description": "Log the day-of, all food consumed in a food tracker app",
+      "category": "3 - Food",
+      "minimalLabel": "Log next day",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "emerald",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027558178",
+      "name": "Steps",
+      "description": "8,000 steps",
+      "category": "2 - Physical",
+      "minimalLabel": "4,000",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "rose",
+      "scheduleType": "weekly",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 5
+    },
+    {
+      "id": "h_1798027621341",
+      "name": "Calories",
+      "description": "Be under total calorie limit",
+      "category": "3 - Food",
+      "minimalLabel": "within 100",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "emerald",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027688515",
+      "name": "Macros",
+      "description": "Hit the correct number/percentage of PRO, CHO, FAT",
+      "category": "3 - Food",
+      "minimalLabel": "",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "emerald",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027744226",
+      "name": "Water",
+      "description": "Drink 200 oz",
+      "category": "3 - Food",
+      "minimalLabel": "100 oz",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "emerald",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027843360",
+      "name": "Soda",
+      "description": "Drink 0 Oz",
+      "category": "3 - Food",
+      "minimalLabel": "<24 oz",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "emerald",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027919041",
+      "name": "Reading",
+      "description": "20 mins",
+      "category": "4 - Mind",
+      "minimalLabel": "10 mins",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "sky",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027939305",
+      "name": "Journal",
+      "description": "10 mins",
+      "category": "4 - Mind",
+      "minimalLabel": "5 mins",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "sky",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798027961789",
+      "name": "Writing",
+      "description": "30 mins",
+      "category": "4 - Mind",
+      "minimalLabel": "15 mins",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "sky",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798028075045",
+      "name": "Daily Review",
+      "description": "Check GTD, Plan Tomorrow, Time Block",
+      "category": "5 - Productivity",
+      "minimalLabel": "",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "amber",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798028157985",
+      "name": "MITs",
+      "description": "4 \"Most Important Tasks\", prioritize Next Actions",
+      "category": "5 - Productivity",
+      "minimalLabel": "",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "amber",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798028209968",
+      "name": "Phone Screen Time",
+      "description": "< 4 hours",
+      "category": "5 - Productivity",
+      "minimalLabel": "< 6 hours",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "amber",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 7
+    },
+    {
+      "id": "h_1798028269764",
+      "name": "Budget",
+      "description": "Log all expenses with 100% confidence",
+      "category": "5 - Productivity",
+      "minimalLabel": "75% confidence",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "amber",
+      "scheduleType": "weekly",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "weeklyTarget": 2
     }
   ],
   "logs": {
@@ -120,7 +476,8 @@
     "2026-12-20": {
       "h1": 3,
       "h3": 30,
-      "h4": 3
+      "h4": 3,
+      "h_1798027744226": 0
     },
     "2026-12-19": {
       "h2": 4,
@@ -260,6 +617,17 @@
     }
   },
   "theme": "light",
-  "collapsedCategories": {},
+  "collapsedCategories": {
+    "Spiritual": false,
+    "Food": false,
+    "Physical": false,
+    "Mind": false,
+    "Productivity": false,
+    "1 - Spiritual": true,
+    "2 - Physical": true,
+    "3 - Food": true,
+    "5 - Productivity": true,
+    "4 - Mind": true
+  },
   "winThreshold": 0.6
 }
