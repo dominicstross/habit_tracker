@@ -131,10 +131,12 @@
       return new Date(y, m - 1, d).getDay(); // 0=Sun..6=Sat
     };
 
+    // Monday–Sunday week
     const getWeekDates = (anchorStr) => {
-      const dow = getDayOfWeek(anchorStr);
-      const start = addDays(anchorStr, -dow); // Sunday start
-      return Array.from({ length: 7 }, (_, i) => addDays(start, i));
+      const dow = getDayOfWeek(anchorStr); // 0=Sun, 1=Mon..6=Sat
+      const diffToMon = dow === 0 ? -6 : 1 - dow;
+      const monday = addDays(anchorStr, diffToMon);
+      return Array.from({ length: 7 }, (_, i) => addDays(monday, i));
     };
 
     const createSampleData = () => {
@@ -150,9 +152,9 @@
           target: 1,
           unit: '',
           step: 1,
-          scheduleType: 'daily',
+          scheduleType: 'weekly',
           scheduleDays: [0, 1, 2, 3, 4, 5, 6],
-          weeklyTarget: 7,
+          weeklyTarget: 4,
           color: 'emerald'
         },
         {
@@ -196,8 +198,8 @@
           unit: '',
           step: 1,
           scheduleType: 'days',
-          scheduleDays: [0, 1, 2, 3, 4, 5],
-          weeklyTarget: 6,
+          scheduleDays: [1, 2, 3, 4, 5],
+          weeklyTarget: 5,
           color: 'violet'
         }
       ];
@@ -259,6 +261,7 @@
         const dow = getDayOfWeek(dateStr);
         return (habit.scheduleDays || []).includes(dow);
       }
+      // 'daily' and 'weekly' (any X days/week) appear every day so you can log on any day
       return true;
     };
 
@@ -269,16 +272,43 @@
         if (rawVal >= 3) return 3;
         return 1;
       }
-      // quantitative
       if (rawVal >= habit.target) return 3;
       return 1;
     };
 
+    const getWeeklyCompletions = (habit, logs, dateStr) => {
+      const weekDates = getWeekDates(dateStr);
+      let count = 0;
+      let earnedPts = 0;
+      weekDates.forEach(ds => {
+        const pts = getHabitPoints(habit, (logs[ds] || {})[habit.id]);
+        if (pts >= 1) count++;
+        earnedPts += pts;
+      });
+      return { count, earnedPts, target: habit.weeklyTarget || 1 };
+    };
+
     const getDaySummary = (habits, logs, dateStr, threshold = 0.60) => {
       const scheduled = habits.filter(h => isScheduledOnDate(h, dateStr));
-      const possible = scheduled.length * 3;
       const dayLog = logs[dateStr] || {};
-      const earned = scheduled.reduce((sum, h) => sum + getHabitPoints(h, dayLog[h.id]), 0);
+      let possible = 0;
+      let earned = 0;
+
+      scheduled.forEach(h => {
+        const pts = getHabitPoints(h, dayLog[h.id]);
+        if (h.scheduleType === 'weekly') {
+          const wk = getWeeklyCompletions(h, logs, dateStr);
+          // Count in daily denominator only if logged today OR weekly target not yet met
+          if (pts > 0 || wk.count < wk.target) {
+            possible += 3;
+            earned += pts;
+          }
+        } else {
+          possible += 3;
+          earned += pts;
+        }
+      });
+
       const pct = possible > 0 ? earned / possible : 0;
       const won = possible > 0 && pct >= threshold;
       return { scheduled, possible, earned, pct, won };
@@ -335,14 +365,6 @@
         if (s.possible > 0 && s.pct === 1) { perfectDays++; }
       });
 
-      const level = Math.floor(totalXP / 250) + 1;
-      const xpInLevel = totalXP % 250;
-      const rank = [...RANKS].reverse().find(r => totalXP >= r.min)?.title || 'Beginner';
-
-      const today = formatDate(new Date());
-      const maxStreak = habits.reduce((m, h) => Math.max(m, getHabitStreak(h, logs, today)), 0);
-
-      // Compute weeks won
       const weekBuckets = {};
       allDates.forEach(ds => {
         const wkStart = getWeekDates(ds)[0];
@@ -352,16 +374,31 @@
       Object.keys(weekBuckets).forEach(wkStart => {
         const dates = getWeekDates(wkStart);
         let earned = 0, possible = 0;
-        dates.forEach(ds => {
-          const s = getDaySummary(habits, logs, ds, threshold);
-          earned += s.earned;
-          possible += s.possible;
+        habits.forEach(h => {
+          if (h.scheduleType === 'weekly') {
+            possible += (h.weeklyTarget || 1) * 3;
+            earned += dates.reduce((sum, ds) => sum + getHabitPoints(h, (logs[ds] || {})[h.id]), 0);
+          } else {
+            dates.forEach(ds => {
+              if (isScheduledOnDate(h, ds)) {
+                possible += 3;
+                earned += getHabitPoints(h, (logs[ds] || {})[h.id]);
+              }
+            });
+          }
         });
         if (possible > 0 && earned / possible >= threshold) {
           weeksWon++;
           totalXP += 100;
         }
       });
+
+      const level = Math.floor(totalXP / 250) + 1;
+      const xpInLevel = totalXP % 250;
+      const rank = [...RANKS].reverse().find(r => totalXP >= r.min)?.title || 'Beginner';
+
+      const today = formatDate(new Date());
+      const maxStreak = habits.reduce((m, h) => Math.max(m, getHabitStreak(h, logs, today)), 0);
 
       const badges = [
         { id: 'first', icon: '🌱', title: 'First Step', desc: 'Log your first habit', unlocked: totalCheckIns >= 1 },
@@ -436,7 +473,6 @@
         toastTimer.current = setTimeout(() => setToast(null), 2400);
       };
 
-      // Sync theme & storage
       useEffect(() => {
         StorageService.save(data);
         if (data.theme === 'dark') document.documentElement.classList.add('dark');
@@ -478,8 +514,8 @@
 
         setData(prev => ({ ...prev, logs: nextLogs }));
 
-        if (nextPts === 1) showToast(`+${5} XP · Limp mode kept the streak alive!`);
-        else if (nextPts === 3) showToast(`+${15} XP · Full completion!`);
+        if (nextPts === 1) showToast(`+5 XP · Limp mode kept the streak alive!`);
+        else if (nextPts === 3) showToast(`+15 XP · Full completion!`);
 
         if (!prevSummary.won && nextSummary.won) {
           fireConfetti();
@@ -589,7 +625,6 @@
         showToast('Sample data restored');
       };
 
-      // Group habits by category
       const groupByCategory = (habitsList) => {
         const groups = {};
         habitsList.forEach(h => {
@@ -603,16 +638,23 @@
       const weekDates = useMemo(() => getWeekDates(selectedDate), [selectedDate]);
       const weekStats = useMemo(() => {
         let earned = 0, possible = 0;
-        weekDates.forEach(ds => {
-          const s = getDaySummary(data.habits, data.logs, ds, threshold);
-          earned += s.earned;
-          possible += s.possible;
+        data.habits.forEach(h => {
+          if (h.scheduleType === 'weekly') {
+            possible += (h.weeklyTarget || 1) * 3;
+            earned += weekDates.reduce((sum, ds) => sum + getHabitPoints(h, (data.logs[ds] || {})[h.id]), 0);
+          } else {
+            weekDates.forEach(ds => {
+              if (isScheduledOnDate(h, ds)) {
+                possible += 3;
+                earned += getHabitPoints(h, (data.logs[ds] || {})[h.id]);
+              }
+            });
+          }
         });
-        const pct = possible > 0 ? earned / possible : 0;
-        return { earned, possible, pct, won: possible > 0 && pct >= threshold };
+        const pct = possible > 0 ? Math.min(1, earned / possible) : 0;
+        return { earned, possible, pct, won: possible > 0 && earned / possible >= threshold };
       }, [weekDates, data.habits, data.logs, threshold]);
 
-      // Month dates (last 30 days)
       const monthDates = useMemo(() => {
         return Array.from({ length: 30 }, (_, i) => addDays(todayStr, -(29 - i)));
       }, [todayStr]);
@@ -756,7 +798,14 @@
                 const isCollapsed = !!data.collapsedCategories[cat];
                 const dayLog = data.logs[selectedDate] || {};
                 const catEarned = items.reduce((s, h) => s + getHabitPoints(h, dayLog[h.id]), 0);
-                const catPossible = items.length * 3;
+                const catPossible = items.reduce((s, h) => {
+                  const pts = getHabitPoints(h, dayLog[h.id]);
+                  if (h.scheduleType === 'weekly') {
+                    const wk = getWeeklyCompletions(h, data.logs, selectedDate);
+                    return s + (pts > 0 || wk.count < wk.target ? 3 : 0);
+                  }
+                  return s + 3;
+                }, 0);
                 return (
                   <div key={cat} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
                     <button
@@ -780,14 +829,23 @@
                           const pts = getHabitPoints(h, rawVal);
                           const col = getColorMeta(h.color);
                           const streak = getHabitStreak(h, data.logs, selectedDate);
+                          const wk = h.scheduleType === 'weekly' ? getWeeklyCompletions(h, data.logs, selectedDate) : null;
                           return (
                             <div key={h.id} className="px-4 py-3.5 flex items-center justify-between gap-3">
                               <div className="flex-1 min-w-0 cursor-pointer" onClick={() => setHabitModal({ mode: 'edit', habit: h })}>
-                                <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-2 flex-wrap">
                                   <span className={`w-2 h-2 rounded-full shrink-0 ${col.dot}`} />
                                   <span className={`font-medium text-sm truncate ${pts === 3 ? 'text-slate-900 dark:text-white' : 'text-slate-700 dark:text-slate-200'}`}>
                                     {h.name}
                                   </span>
+                                  {wk && (
+                                    <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${wk.count >= wk.target
+                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                      }`}>
+                                      {wk.count}/{wk.target} this wk
+                                    </span>
+                                  )}
                                   {streak > 0 && (
                                     <span className="text-[11px] font-medium px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 shrink-0">
                                       🔥 {streak}
@@ -860,13 +918,17 @@
             </div>
           )}
 
-          {/* WEEK VIEW */}
+          {/* WEEK VIEW (Mon–Sun) */}
           {view === 'week' && (
             <div className="space-y-4">
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between">
                 <div>
-                  <div className="font-semibold text-sm">Weekly Score</div>
-                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                  <div className="flex items-center gap-2">
+                    <button onClick={() => setSelectedDate(addDays(selectedDate, -7))} className="px-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">‹</button>
+                    <span className="font-semibold text-sm">Week (Mon–Sun)</span>
+                    <button onClick={() => setSelectedDate(addDays(selectedDate, 7))} className="px-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200">›</button>
+                  </div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {weekStats.earned} / {weekStats.possible} pts ({Math.round(weekStats.pct * 100)}%)
                   </div>
                 </div>
@@ -917,9 +979,17 @@
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
                             {items.map(h => {
                               const col = getColorMeta(h.color);
+                              const wk = h.scheduleType === 'weekly' ? getWeeklyCompletions(h, data.logs, selectedDate) : null;
                               return (
                                 <tr key={h.id}>
-                                  <td className="px-4 py-2.5 font-medium truncate max-w-[140px]">{h.name}</td>
+                                  <td className="px-4 py-2.5 font-medium truncate max-w-[140px]">
+                                    <div>{h.name}</div>
+                                    {wk && (
+                                      <div className={`text-[10px] ${wk.count >= wk.target ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : 'text-slate-400'}`}>
+                                        {wk.count}/{wk.target} days
+                                      </div>
+                                    )}
+                                  </td>
                                   {weekDates.map(ds => {
                                     const scheduled = isScheduledOnDate(h, ds);
                                     const pts = getHabitPoints(h, (data.logs[ds] || {})[h.id]);
@@ -999,7 +1069,10 @@
                           <span className={`w-2.5 h-2.5 rounded-full ${col.dot}`} />
                           <span className="font-semibold text-sm">{h.name}</span>
                         </div>
-                        <div className="text-xs text-slate-400 mt-0.5">{h.category || 'Uncategorized'}</div>
+                        <div className="text-xs text-slate-400 mt-0.5">
+                          {h.category || 'Uncategorized'}
+                          {h.scheduleType === 'weekly' ? ` · Any ${h.weeklyTarget} days/wk` : ''}
+                        </div>
                       </div>
                       <div className="text-right">
                         <div className="text-lg font-bold text-amber-600 dark:text-amber-400">🔥 {streak}</div>
@@ -1098,7 +1171,8 @@
       const [step, setStep] = useState(initial?.step || 1);
       const [color, setColor] = useState(initial?.color || 'indigo');
       const [scheduleType, setScheduleType] = useState(initial?.scheduleType || 'daily');
-      const [scheduleDays, setScheduleDays] = useState(initial?.scheduleDays || [0, 1, 2, 3, 4, 5, 6]);
+      const [scheduleDays, setScheduleDays] = useState(initial?.scheduleDays || [1, 2, 3, 4, 5, 6, 0]);
+      const [weeklyTarget, setWeeklyTarget] = useState(initial?.weeklyTarget || 3);
 
       const toggleDay = (d) => {
         setScheduleDays(prev => prev.includes(d) ? prev.filter(x => x !== d) : [...prev, d]);
@@ -1119,9 +1193,21 @@
           step: type === 'quantitative' ? Number(step) || 1 : 1,
           color,
           scheduleType,
-          scheduleDays: scheduleType === 'daily' ? [0, 1, 2, 3, 4, 5, 6] : scheduleDays,
+          scheduleDays: scheduleType === 'days' ? scheduleDays : [0, 1, 2, 3, 4, 5, 6],
+          weeklyTarget: scheduleType === 'weekly' ? Math.min(7, Math.max(1, Number(weeklyTarget) || 1)) : (scheduleType === 'days' ? scheduleDays.length : 7),
         });
       };
+
+      // Mon–Sun ordered days for Specific Days selector
+      const monSunDays = [
+        { lbl: 'M', val: 1 },
+        { lbl: 'T', val: 2 },
+        { lbl: 'W', val: 3 },
+        { lbl: 'T', val: 4 },
+        { lbl: 'F', val: 5 },
+        { lbl: 'S', val: 6 },
+        { lbl: 'S', val: 0 },
+      ];
 
       return (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={onClose}>
@@ -1182,14 +1268,29 @@
 
             <div>
               <label className="block text-xs font-medium text-slate-500 mb-1.5">Schedule</label>
-              <div className="flex gap-2 mb-2">
-                <button type="button" onClick={() => setScheduleType('daily')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${scheduleType === 'daily' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700'}`}>Daily</button>
-                <button type="button" onClick={() => setScheduleType('days')} className={`px-3 py-1.5 rounded-lg text-xs font-medium border ${scheduleType === 'days' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700'}`}>Specific Days</button>
+              <div className="flex gap-1.5 mb-2">
+                <button type="button" onClick={() => setScheduleType('daily')} className={`flex-1 py-1.5 rounded-lg text-xs font-medium border ${scheduleType === 'daily' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700'}`}>Daily</button>
+                <button type="button" onClick={() => setScheduleType('weekly')} className={`flex-1 py-1.5 rounded-lg text-xs font-medium border ${scheduleType === 'weekly' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700'}`}>X days/wk</button>
+                <button type="button" onClick={() => setScheduleType('days')} className={`flex-1 py-1.5 rounded-lg text-xs font-medium border ${scheduleType === 'days' ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-transparent' : 'border-slate-200 dark:border-slate-700'}`}>Specific Days</button>
               </div>
+              {scheduleType === 'weekly' && (
+                <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+                  <span className="text-xs text-slate-600 dark:text-slate-300">Any</span>
+                  <input
+                    type="number"
+                    min="1"
+                    max="7"
+                    value={weeklyTarget}
+                    onChange={e => setWeeklyTarget(e.target.value)}
+                    className="w-14 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-center"
+                  />
+                  <span className="text-xs text-slate-600 dark:text-slate-300">days per week (Mon–Sun)</span>
+                </div>
+              )}
               {scheduleType === 'days' && (
                 <div className="flex justify-between gap-1">
-                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((lbl, i) => (
-                    <button key={i} type="button" onClick={() => toggleDay(i)} className={`w-9 h-9 rounded-lg text-xs font-bold ${scheduleDays.includes(i) ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
+                  {monSunDays.map(({ lbl, val }) => (
+                    <button key={val} type="button" onClick={() => toggleDay(val)} className={`w-9 h-9 rounded-lg text-xs font-bold ${scheduleDays.includes(val) ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 text-slate-500'}`}>
                       {lbl}
                     </button>
                   ))}

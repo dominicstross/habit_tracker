@@ -1,0 +1,265 @@
+{
+  "habits": [
+    {
+      "id": "h_1798026244163",
+      "name": "Prayer",
+      "description": "Pray the Shema and Lord's Prayer x4",
+      "category": "Spiritual",
+      "minimalLabel": "x2",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "violet",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "h_1798026590989",
+      "name": "LOTH",
+      "description": "Morning, Midday, Evening, Night",
+      "category": "Spiritual",
+      "minimalLabel": "any 2",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "violet",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "h_1798026617905",
+      "name": "Bible",
+      "description": "Read 30 minutes",
+      "category": "Spiritual",
+      "minimalLabel": "15 mins",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "violet",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "h_1798026658762",
+      "name": "CCC",
+      "description": "10 minutes",
+      "category": "Spiritual",
+      "minimalLabel": "5 minutes",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "violet",
+      "scheduleType": "daily",
+      "scheduleDays": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "h_1798026712621",
+      "name": "Rosary",
+      "description": "5 decades",
+      "category": "Spiritual",
+      "minimalLabel": "2 decades",
+      "type": "boolean",
+      "target": 1,
+      "unit": "",
+      "step": 1,
+      "color": "violet",
+      "scheduleType": "days",
+      "scheduleDays": [
+        0
+      ]
+    }
+  ],
+  "logs": {
+    "2026-12-22": {
+      "h1": 3,
+      "h2": 4,
+      "h4": 1
+    },
+    "2026-12-21": {
+      "h1": 3,
+      "h2": 4,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-12-20": {
+      "h1": 3,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-12-19": {
+      "h2": 4,
+      "h3": 15
+    },
+    "2026-12-18": {
+      "h2": 4,
+      "h4": 3
+    },
+    "2026-12-17": {
+      "h2": 4,
+      "h3": 15,
+      "h4": 3
+    },
+    "2026-12-16": {
+      "h1": 1,
+      "h2": 8,
+      "h3": 15,
+      "h4": 3
+    },
+    "2026-12-15": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-12-14": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-12-13": {
+      "h1": 3,
+      "h2": 8,
+      "h4": 1
+    },
+    "2026-12-12": {
+      "h1": 1,
+      "h2": 8,
+      "h3": 30,
+      "h4": 1
+    },
+    "2026-12-11": {
+      "h2": 8,
+      "h3": 15,
+      "h4": 3
+    },
+    "2026-12-10": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 15
+    },
+    "2026-12-09": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30
+    },
+    "2026-12-08": {
+      "h1": 1,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-12-07": {
+      "h1": 3,
+      "h3": 30
+    },
+    "2026-12-06": {
+      "h1": 1,
+      "h2": 8,
+      "h3": 15,
+      "h4": 1
+    },
+    "2026-12-05": {
+      "h1": 3,
+      "h3": 15,
+      "h4": 3
+    },
+    "2026-12-04": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-12-03": {
+      "h1": 3,
+      "h2": 8,
+      "h4": 3
+    },
+    "2026-12-02": {
+      "h1": 1,
+      "h2": 8,
+      "h3": 15
+    },
+    "2026-12-01": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30,
+      "h4": 1
+    },
+    "2026-11-30": {
+      "h1": 3,
+      "h2": 4,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-11-29": {
+      "h1": 3,
+      "h4": 3
+    },
+    "2026-11-28": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30
+    },
+    "2026-11-27": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 15,
+      "h4": 3
+    },
+    "2026-11-26": {
+      "h1": 1,
+      "h2": 8,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-11-25": {
+      "h1": 3,
+      "h2": 8,
+      "h3": 30,
+      "h4": 3
+    },
+    "2026-11-24": {
+      "h3": 15,
+      "h4": 3
+    }
+  },
+  "theme": "light",
+  "collapsedCategories": {},
+  "winThreshold": 0.6
+}
