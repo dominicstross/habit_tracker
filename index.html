@@ -9,83 +9,92 @@
   <meta name="theme-color" content="#4f46e5" />
   <title>Habit Tracker</title>
 
-  <!-- Tailwind CSS -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          colors: {
-            accent: {
-              indigo: '#4f46e5',
-              emerald: '#10b981',
-              amber: '#f59e0b',
-              rose: '#f43f5e',
-              sky: '#0ea5e9',
-              violet: '#8b5cf6',
-            }
+  <!-- Browser Tab Favicon -->
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/habittracker.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/habittracker.png" />
+
+  <!-- High-Res Icon for Shortcuts, Mobile & Windows Taskbar -->
+  <link rel="apple-touch-icon" href="icons/habittracker.png" />
+  <link rel="shortcut icon" type="image/png" href="icons/habittracker.png" />
+</head>
+
+<!-- Tailwind CSS -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    darkMode: 'class',
+    theme: {
+      extend: {
+        colors: {
+          accent: {
+            indigo: '#4f46e5',
+            emerald: '#10b981',
+            amber: '#f59e0b',
+            rose: '#f43f5e',
+            sky: '#0ea5e9',
+            violet: '#8b5cf6',
           }
         }
       }
     }
-  </script>
+  }
+</script>
 
-  <!-- React & Babel -->
-  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
-  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
-  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<!-- React & Babel -->
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
 
-  <style>
-    * {
-      -webkit-tap-highlight-color: transparent;
+<style>
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+
+  @keyframes popIn {
+    0% {
+      transform: scale(0.92);
+      opacity: 0;
     }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    100% {
+      transform: scale(1);
+      opacity: 1;
+    }
+  }
+
+  .animate-pop {
+    animation: popIn 0.18s ease-out;
+  }
+
+  @keyframes ringPulse {
+
+    0%,
+    100% {
+      filter: drop-shadow(0 0 0 rgba(16, 185, 129, 0));
     }
 
-    @keyframes popIn {
-      0% {
-        transform: scale(0.92);
-        opacity: 0;
-      }
-
-      100% {
-        transform: scale(1);
-        opacity: 1;
-      }
+    50% {
+      filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.55));
     }
+  }
 
-    .animate-pop {
-      animation: popIn 0.18s ease-out;
-    }
+  .win-glow {
+    animation: ringPulse 2.2s infinite ease-in-out;
+  }
 
-    @keyframes ringPulse {
-
-      0%,
-      100% {
-        filter: drop-shadow(0 0 0 rgba(16, 185, 129, 0));
-      }
-
-      50% {
-        filter: drop-shadow(0 0 8px rgba(16, 185, 129, 0.55));
-      }
-    }
-
-    .win-glow {
-      animation: ringPulse 2.2s infinite ease-in-out;
-    }
-
-    #confetti-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 100;
-    }
-  </style>
+  #confetti-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    pointer-events: none;
+    z-index: 100;
+  }
+</style>
 </head>
 
 <body
@@ -991,19 +1000,26 @@
         <div className="max-w-3xl mx-auto px-4 pb-24 pt-4">
           {/* Header */}
           <header className="flex items-center justify-between gap-3 mb-4">
-            <div>
-              <h1 className="text-xl font-bold tracking-tight">Habit Tracker</h1>
-              <div className="flex items-center gap-2 mt-0.5">
-                <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
-                  Lv.{gami.level} · {gami.rank}
-                </span>
-                <div className="w-20 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-                  <div
-                    className="h-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
-                    style={{ width: `${(gami.xpInLevel / 250) * 100}%` }}
-                  />
+            <div className="flex items-center gap-3">
+              <img
+                src="icons/habittracker.png"
+                alt="Habit Tracker Icon"
+                className="w-10 h-10 rounded-xl shrink-0 object-cover"
+              />
+              <div>
+                <h1 className="text-xl font-bold tracking-tight">Habit Tracker</h1>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
+                    Lv.{gami.level} · {gami.rank}
+                  </span>
+                  <div className="w-20 h-1.5 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300"
+                      style={{ width: `${(gami.xpInLevel / 250) * 100}%` }}
+                    />
+                  </div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">{gami.totalXP} XP</span>
                 </div>
-                <span className="text-[11px] text-slate-500 dark:text-slate-400">{gami.totalXP} XP</span>
               </div>
             </div>
 
@@ -1040,8 +1056,8 @@
                   key={v}
                   onClick={() => setView(v)}
                   className={`px-4 py-1.5 rounded-lg text-sm font-medium capitalize transition ${view === v
-                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                     }`}
                 >
                   {v}
@@ -1182,8 +1198,8 @@
                                   </span>
                                   {wk && (
                                     <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded shrink-0 ${wk.count >= wk.target
-                                        ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
-                                        : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
+                                      ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300'
+                                      : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'
                                       }`}>
                                       {wk.count}/{wk.target} this wk
                                     </span>
@@ -1215,10 +1231,10 @@
                                 <button
                                   onClick={() => cycleBooleanHabit(h, selectedDate)}
                                   className={`min-w-[68px] h-11 px-3 rounded-xl text-xs font-bold transition active:scale-95 border shrink-0 ${pts === 3
-                                      ? `${col.bg} text-white border-transparent shadow-sm`
-                                      : pts === 1
-                                        ? `${col.soft} border-transparent`
-                                        : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
+                                    ? `${col.bg} text-white border-transparent shadow-sm`
+                                    : pts === 1
+                                      ? `${col.soft} border-transparent`
+                                      : 'bg-slate-50 dark:bg-slate-800 text-slate-400 border-slate-200 dark:border-slate-700'
                                     }`}
                                 >
                                   {pts === 3 ? '3 pts' : pts === 1 ? '1 pt' : '0'}
@@ -1349,10 +1365,10 @@
                                               else updateQuantHabit(h, ds, pts === 3 ? -h.target : pts === 1 ? h.target : Math.max(h.step, Math.floor(h.target / 2)));
                                             }}
                                             className={`w-8 h-8 rounded-lg font-bold transition active:scale-90 ${pts === 3
-                                                ? `${col.bg} text-white`
-                                                : pts === 1
-                                                  ? col.soft
-                                                  : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
+                                              ? `${col.bg} text-white`
+                                              : pts === 1
+                                                ? col.soft
+                                                : 'bg-slate-100 dark:bg-slate-800 text-slate-400'
                                               }`}
                                           >
                                             {pts > 0 ? pts : ''}
@@ -1465,8 +1481,8 @@
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     {gami.badges.map(b => (
                       <div key={b.id} className={`p-3 rounded-xl border ${b.unlocked
-                          ? 'border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30'
-                          : 'border-slate-200 dark:border-slate-800 opacity-50 grayscale'
+                        ? 'border-indigo-200 dark:border-indigo-800 bg-indigo-50/50 dark:bg-indigo-950/30'
+                        : 'border-slate-200 dark:border-slate-800 opacity-50 grayscale'
                         }`}>
                         <div className="text-2xl mb-1">{b.icon}</div>
                         <div className="font-semibold text-xs">{b.title}</div>
